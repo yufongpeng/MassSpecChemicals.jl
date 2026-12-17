@@ -10,8 +10,8 @@
 
 Generate MS/MS transition isotopologues from MS1 data.
 """
-function isotopologues_elements_ms2(precise::Val, precursor, product_sch, product, it1, 
-        element_precursor_dictionary, element_precursor, element_product, abundance, abtype, proportion, threshold, 
+function isotopologues_elements_ms2(@nospecialize(precise::Val), @nospecialize(precursor), @nospecialize(product_sch), @nospecialize(product), @nospecialize(it1), 
+        element_precursor_dictionary, element_precursor, element_product, @nospecialize(abundance), @nospecialize(abtype), proportion, @nospecialize(threshold), 
         iter, gain, loss, sort; normalize = true)
     net_charge = charge(product)
     abs_charge = max(1, abs(net_charge))
@@ -176,7 +176,7 @@ end
 Generate MS/MS isotopologues for a single MS1 isotopologue.
 """
 function isotopologues_elements_single_ms2(precursor_dictionary::Dict, first_abundance, element_product, 
-        isotopes, nisotopes, iid, msfix, threshold, precise, abs_charge)
+        isotopes, nisotopes, iid, msfix, threshold, @nospecialize(precise), abs_charge)
     first_element = element_product[iid]
     first_mass = (deltammi(isotopes, element_product) + msfix) / abs_charge
     if first_abundance < threshold
@@ -200,7 +200,7 @@ end
 Generate MS/MS isotopologues for a single MS1 isotopologue, and data for further iteration.
 """
 function isotopologues_elements_single_ms2_iter(precursor_dictionary::Dict, first_abundance, element_product, 
-        isotopes, nisotopes, iid, msfix, threshold, precise, abs_charge)
+        isotopes, nisotopes, iid, msfix, threshold, @nospecialize(precise), abs_charge)
     first_element = element_product[iid]
     first_mass = (deltammi(isotopes, element_product) + msfix) / abs_charge
     first_preab = isotopologue_inverse_combination(precise, element_product, isotopes)
@@ -225,39 +225,79 @@ end
 
 Combine computed MS/MS product isotopologues into sereies of transition isotopologues and sort them by mass.
 """
-function product_id_sort(it1, idp, element_vec, mass_vec, isotopes, precursor_isotopes, product_isotopes, precursor, product_sch) 
+function product_id_sort(@nospecialize(it1), idp, element_vec, mass_vec, isotopes, precursor_isotopes, product_isotopes, precursor, product_sch) 
+    isempty(element_vec) && return ([], Int[])
     id = sortperm(mass_vec) 
-    [vcat(precursor[idp], isotopomerize(product_sch, ElementsVector(product_isotopes, element_vec[i]))) for i in id], id 
+    p1 = vcat(precursor[idp], isotopomerize(product_sch, ElementsVector(product_isotopes, element_vec[first(id)])))
+    length(id) < 2 && return ([p1], id)
+    ps = Vector{typeof(p1)}(undef, length(id))
+    ps[begin] = p1
+    for (i, ii) in Iterators.drop(enumerate(id), 1)
+        ps[i] = copy(p1)
+        ps[i][end] = isotopomerize(product_sch, ElementsVector(product_isotopes, element_vec[ii]))
+    end
+    ps, id 
 end
 """
     product_id(it1, idp, element_vec, mass_vec, isotopes, precursor_isotopes, product_isotopes, precursor, product_sch)
 
 Combine computed MS/MS product isotopologues into sereies of transition isotopologues without sorting.
 """
-product_id(it1, idp, element_vec, mass_vec, isotopes, precursor_isotopes, product_isotopes, precursor, product_sch) = 
-    [vcat(precursor[idp], isotopomerize(product_sch, ElementsVector(product_isotopes, element))) for element in element_vec], nothing
+function product_id(@nospecialize(it1), idp, element_vec, mass_vec, isotopes, precursor_isotopes, product_isotopes, precursor, product_sch) 
+    isempty(element_vec) && return ([], nothing)
+    p1 = vcat(precursor[idp], isotopomerize(product_sch, ElementsVector(product_isotopes, element_vec[begin])))
+    length(element_vec) < 2 && return ([p1], nothing)
+    ps = Vector{typeof(p1)}(undef, length(element_vec))
+    ps[begin] = p1
+    for (i, ii) in Iterators.drop(enumerate(element_vec), 1)
+        ps[i] = copy(p1)
+        ps[i][end] = isotopomerize(product_sch, ElementsVector(product_isotopes, ii))
+    end
+    ps, nothing
+    # [vcat(precursor[idp], isotopomerize(product_sch, ElementsVector(product_isotopes, element))) for element in element_vec], nothing
+end
 """
     loss_id_sort(it1, idp, element_vec, mass_vec, isotopes, precursor_isotopes, product_isotopes, precursor, product_sch)
 
 Combine computed MS/MS loss isotopologues into sereies of transition isotopologues and sort them by mass.
 """
-function loss_id_sort(it1, idp, element_vec, mass_vec, isotopes, precursor_isotopes, product_isotopes, precursor, product_sch)  
+function loss_id_sort(@nospecialize(it1), idp, element_vec, mass_vec, isotopes, precursor_isotopes, product_isotopes, precursor, product_sch)  
+    isempty(element_vec) && return ([], Int[])
     id = sortperm(mass_vec)
     element_vec = number_loss_elements(isotopes, element_vec, precursor_isotopes, 
         precursor_loss(precursor_isotopes, it1.Element[idp]), id
     )
-    [vcat(precursor[idp], isotopomerize(product_sch, ElementsVector(product_isotopes, element))) for element in element_vec], id
+        p1 = vcat(precursor[idp], isotopomerize(product_sch, ElementsVector(product_isotopes, element_vec[first(id)])))
+    length(id) < 2 && return ([p1], id)
+    ps = Vector{typeof(p1)}(undef, length(id))
+    ps[begin] = p1
+    for (i, ii) in Iterators.drop(enumerate(id), 1)
+        ps[i] = copy(p1)
+        ps[i][end] = isotopomerize(product_sch, ElementsVector(product_isotopes, element_vec[ii]))
+    end
+    ps, id 
+    # [vcat(precursor[idp], isotopomerize(product_sch, ElementsVector(product_isotopes, element))) for element in element_vec], id
 end
 """
     loss_id(it1, idp, element_vec, mass_vec, isotopes, precursor_isotopes, product_isotopes, precursor, product_sch)
 
 Combine computed MS/MS loss isotopologues into sereies of transition isotopologues without sorting.
 """
-function loss_id(it1, idp, element_vec, mass_vec, isotopes, precursor_isotopes, product_isotopes, precursor, product_sch)
+function loss_id(@nospecialize(it1), idp, element_vec, mass_vec, isotopes, precursor_isotopes, product_isotopes, precursor, product_sch)
+    isempty(element_vec) && return ([], nothing)
     element_vec = number_loss_elements(isotopes, element_vec, precursor_isotopes, 
         precursor_loss(precursor_isotopes, it1.Element[idp]), eachindex(mass_vec)
     )
-    [vcat(precursor[idp], isotopomerize(product_sch, ElementsVector(product_isotopes, element))) for element in element_vec], nothing
+        p1 = vcat(precursor[idp], isotopomerize(product_sch, ElementsVector(product_isotopes, element_vec[begin])))
+    length(element_vec) < 2 && return ([p1], nothing)
+    ps = Vector{typeof(p1)}(undef, length(element_vec))
+    ps[begin] = p1
+    for (i, ii) in Iterators.drop(enumerate(element_vec), 1)
+        ps[i] = copy(p1)
+        ps[i][end] = isotopomerize(product_sch, ElementsVector(product_isotopes, ii))
+    end
+    ps, nothing
+    # [vcat(precursor[idp], isotopomerize(product_sch, ElementsVector(product_isotopes, element))) for element in element_vec], nothing
 end
 """
     precursor_loss(precursor_isotopes, elements)

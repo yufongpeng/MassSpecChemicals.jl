@@ -54,7 +54,7 @@ or formulas starting with `-` or `+` (see [`ChemicalExpressionParser`](@ref) for
 !!! note "Special precaution for applying to MSⁿ transition with chemical gain"
     Any intermediate [`ChemicalGain`](@ref) are not allowed.
 """
-Isotopologues(input_chemical::AbstractChemical; 
+Isotopologues(@nospecialize(input_chemical::AbstractChemical); 
         chemicalparser = ChemicalTransitionParser(),
         id = (1, ), 
         abundance = 1, 
@@ -66,7 +66,7 @@ Isotopologues(input_chemical::AbstractChemical;
     ) = 
     Table(Isotopologues_ms1(Val(precise), input_chemical; chemicalparser, id, abundance, abtype, threshold, iter, sort))
 
-function Isotopologues_ms1(precise::Val, input_chemical::AbstractChemical; 
+function Isotopologues_ms1(@nospecialize(precise::Val), @nospecialize(input_chemical::AbstractChemical); 
         chemicalparser = ChemicalTransitionParser(),
         id = (1, ), 
         abundance = 1, 
@@ -88,7 +88,7 @@ function Isotopologues_ms1(precise::Val, input_chemical::AbstractChemical;
     end
 end
 
-Isotopologues(input_chemical::AbstractString; 
+Isotopologues(@nospecialize(input_chemical::AbstractString); 
         chemicalparser = ChemicalTransitionParser(ChemicalExpressionParser(; charge = 1, loss = 0, gain = 0)),
         id = (1, ), 
         abundance = 1, 
@@ -99,7 +99,7 @@ Isotopologues(input_chemical::AbstractString;
         sort = false) = 
     Isotopologues(parse_chemical(chemicalparser, input_chemical); id, abundance, abtype, threshold, precise, iter, sort)
 
-function Isotopologues(ct::ChemicalTransition; 
+function Isotopologues(@nospecialize(ct::ChemicalTransition); 
         chemicalparser = ChemicalTransitionParser(ChemicalExpressionParser(; charge = 1, loss = 0, gain = 0)),
         id = ntuple(i -> 1, msstage(ct)), 
         abundance = 1, 
@@ -134,7 +134,6 @@ function Isotopologues(ct::ChemicalTransition;
     @inbounds for (i, info) in enumerate(precursor_info)
         element_vp_vec[i], msfix_vec[i] = get_element_fixmass(unique_elements(last(info)))
     end
-    precursor = first.(precursor_info)
     it = isotopologues_elements_msn(Val(precise), element_vp_vec, msfix_vec, abundance, abtype, threshold, sort) 
     if isgainscheme(last(trans)) 
         @inbounds for m in it.Mass
@@ -146,8 +145,8 @@ function Isotopologues(ct::ChemicalTransition;
         end
         universal_loss_elements!(it.Element)
     end
-    chemical = seriesisotopomerize(precursor, it.Element)
-    net_charge = charge.(precursor)
+    chemical = seriesisotopomerize(precursor_info, it.Element)
+    net_charge = map(charge ∘ first , precursor_info)
     abs_charge = [max(1, abs(x)) for x in net_charge]
     colab = Symbol(string("Abundance", length(precursor_info))) 
     colmz = all(==(0), net_charge) ? [Symbol(string("Mmi", i)) for i in eachindex(precursor_info)] : 
@@ -160,7 +159,7 @@ function Isotopologues(ct::ChemicalTransition;
     ) 
 end
 
-function Isotopologues(input_chemical::Pair; 
+function Isotopologues(@nospecialize(input_chemical::Pair); 
         chemicalparser = ChemicalTransitionParser(ChemicalExpressionParser(; charge = 1, loss = 0, gain = 0)),
         id = nothing, 
         abundance = 1, 
@@ -174,7 +173,7 @@ function Isotopologues(input_chemical::Pair;
     Isotopologues(ct; id = isnothing(id) ? ntuple(i -> 1, msstage(ct)) : id, abundance, abtype, threshold, precise, iter, sort)
 end
 
-function Isotopologues(mztable::Table; 
+function Isotopologues(@nospecialize(mztable::Table); 
         threading = nothing, 
         chemicalparser = ChemicalTransitionParser(ChemicalExpressionParser(; charge = 1, loss = 0, gain = 0)), 
         threshold = rcrit(1e-4), 
@@ -207,7 +206,7 @@ function Isotopologues(mztable::Table;
     if isnothing(threading)
         m = unique(chemicalelements.(mztable.Chemical))
         s = mean(length(m) for x in m)
-        b = mean(mean(last, m) for x in m)
+        b = mean(mean(last, x) for x in m)
         b = sum(b ^ (1/x) for x in 1:msstage(first(mztable.Chemical)))
         # println((0.02b + 0.2sqrt(-2 * b * log2(min(1, minimum(makecrit_value(crit(threshold), ab)) / ab)))) ^ 1.2s * (rn - 1))
         threading = (0.02b + 0.2sqrt(-2b * log2(min(1, minimum(makecrit_value(crit(threshold), ab)) / ab)))) ^ 1.2s * (rn - 1) > 1e6
@@ -230,9 +229,9 @@ function Isotopologues(mztable::Table;
     tbl[id]
 end
 
-Isotopologues(v::Vector; kwargs...) = Isotopologues(Table(; Chemical = v); kwargs...) 
-Isotopologues(::Isobars; kwargs...) = throw(ArgumentError("`Isobars` is not supported by `Isotopologues.`"))
-Isotopologues(::Isotopomers; kwargs...) = throw(ArgumentError("`Isotopomers` is not supported by `Isotopologues.`"))
+Isotopologues(@nospecialize(v::Vector); kwargs...) = Isotopologues(Table(; Chemical = v); kwargs...) 
+Isotopologues(@nospecialize(x::Isobars); kwargs...) = throw(ArgumentError("`Isobars` is not supported by `Isotopologues.`"))
+Isotopologues(@nospecialize(x::Isotopomers); kwargs...) = throw(ArgumentError("`Isotopomers` is not supported by `Isotopologues.`"))
 
 """
     TandemIsotopologues(chemical; chemicalparser, product = nothing, proportion = nothing, 
@@ -297,7 +296,7 @@ If the length of `abundance` is smaller, the remaining elements are filled using
 !!! note "Special precaution for applying to MSⁿ transition with chemical gain"
     After any [`ChemicalGain`](@ref), the subsequent products are considered randomly fragmented from the gained precursor without considering any structure introduced by chemical gain.
 """ 
-function TandemIsotopologues(input_chemical::AbstractChemical; 
+function TandemIsotopologues(@nospecialize(input_chemical::AbstractChemical); 
             chemicalparser = ChemicalTransitionParser(ChemicalExpressionParser(; charge = 1, loss = 0, gain = 0)),
             abundance = Var(1), 
             transmission = 1, 
@@ -379,7 +378,7 @@ end
 
 Initiate isotopologues computation for each MS stage.
 """
-function TandemIsotopologues_precursor(precise::Val, precursor_info, id, abundance; 
+function TandemIsotopologues_precursor(@nospecialize(precise::Val), @nospecialize(precursor_info), id, abundance; 
             chemicalparser = ChemicalTransitionParser(ChemicalExpressionParser(; charge = 1, loss = 0, gain = 0)),
             abtype = Max(), 
             threshold = rcrit(1e-4),
@@ -422,8 +421,8 @@ end
 
 Complete isotopologues computation for a single product or scheme.
 """
-function TandemIsotopologues_product(precise::Val, precursor_table, itp, element_precursor_dictionary, id, 
-        precursor_info, product_info, proportion, abundance, abtype, threshold, iter, chemical_loss, sort; check_product = false)
+function TandemIsotopologues_product(@nospecialize(precise::Val), @nospecialize(precursor_table), @nospecialize(itp), element_precursor_dictionary, id, 
+        @nospecialize(precursor_info), @nospecialize(product_info), proportion, abundance, @nospecialize(abtype), threshold, iter, chemical_loss, sort; check_product = false)
     precursor_sch, precursor, element_precursor = precursor_info
     product_sch, product, element_product = product_info
     nms = length(id)
@@ -445,36 +444,39 @@ function TandemIsotopologues_product(precise::Val, precursor_table, itp, element
     )
     abpre = map(1:nms - 1) do i 
         s = Symbol(string("Abundance", i))
-        s => [getproperty(precursor_table, s)[id] for id in it.ID]
+        v = getproperty(precursor_table, s)
+        s => [v[id] for id in it.ID]
     end
     if net_charge == 0 
         mspre = map(1:nms - 1) do i 
             s = Symbol(string("Mmi", i))
-            s => [getproperty(precursor_table, s)[id] for id in it.ID]
+            v = getproperty(precursor_table, s)
+            s => [v[id] for id in it.ID]
         end
         if iter 
-            (; ID = [id for _ in eachindex(it.Chemical)], Chemical = it.Chemical, mspre..., [Symbol(string("Mmi", nms)) => it.Mass]..., 
-                abpre..., [Symbol(string("Abundance", nms)) => it.Abundance]..., Preab = it.Preab)
+            (; ID = [id for _ in eachindex(it.Chemical)], Chemical = it.Chemical, mspre..., Symbol(string("Mmi", nms)) => it.Mass,  
+                abpre..., Symbol(string("Abundance", nms)) => it.Abundance, Preab = it.Preab)
         else
-            (; ID = [id for _ in eachindex(it.Chemical)], Chemical = it.Chemical, mspre..., [Symbol(string("Mmi", nms)) => it.Mass]..., 
-                abpre..., [Symbol(string("Abundance", nms)) => it.Abundance]...) 
+            (; ID = [id for _ in eachindex(it.Chemical)], Chemical = it.Chemical, mspre..., Symbol(string("Mmi", nms)) => it.Mass,  
+                abpre..., Symbol(string("Abundance", nms)) => it.Abundance) 
         end
     else
         mspre = map(1:nms - 1) do i 
             s = Symbol(string("MZ", i))
-            s => [getproperty(precursor_table, s)[id] for id in it.ID]
+            v = getproperty(precursor_table, s)
+            s => [v[id] for id in it.ID]
         end
         if iter 
-            (; ID = [id for _ in eachindex(it.Chemical)], Chemical = it.Chemical, mspre..., [Symbol(string("MZ", nms)) => it.Mass]..., 
-                abpre..., [Symbol(string("Abundance", nms)) => it.Abundance]..., Preab = it.Preab)
+            (; ID = [id for _ in eachindex(it.Chemical)], Chemical = it.Chemical, mspre..., Symbol(string("MZ", nms)) => it.Mass, 
+                abpre..., Symbol(string("Abundance", nms)) => it.Abundance, Preab = it.Preab)
         else
-            (; ID = [id for _ in eachindex(it.Chemical)], Chemical = it.Chemical, mspre..., [Symbol(string("MZ", nms)) => it.Mass]..., 
-                abpre..., [Symbol(string("Abundance", nms)) => it.Abundance]...) 
+            (; ID = [id for _ in eachindex(it.Chemical)], Chemical = it.Chemical, mspre..., Symbol(string("MZ", nms)) => it.Mass, 
+                abpre..., Symbol(string("Abundance", nms)) => it.Abundance) 
         end
     end
 end
 
-TandemIsotopologues(input_chemical::Pair; 
+TandemIsotopologues(@nospecialize(input_chemical::Pair); 
             chemicalparser = ChemicalTransitionParser(ChemicalExpressionParser(; charge = 1, loss = 0, gain = 0)),
             abundance = Var(1), 
             transmission = 1, 
@@ -492,7 +494,7 @@ TandemIsotopologues(input_chemical::Pair;
         ) = TandemIsotopologues(parse_chemical(chemicalparser, input_chemical); chemicalparser, abundance, transmission, abtype, threshold, id, 
                 precursor_table, precursor_info, product, product_info, proportion, precise, iter, sort)
 
-TandemIsotopologues(input_chemical::AbstractString; 
+TandemIsotopologues(@nospecialize(input_chemical::AbstractString); 
             chemicalparser = ChemicalTransitionParser(ChemicalExpressionParser(; charge = 1, loss = 0, gain = 0)),
             abundance = Var(1), 
             transmission = 1, 
@@ -511,7 +513,7 @@ TandemIsotopologues(input_chemical::AbstractString;
                 threshold, id, precursor_table, precursor_info, product, product_info, proportion, precise, iter, sort)
 
 function TandemIsotopologues(
-        mztable::Table; 
+        @nospecialize(mztable::Table); 
         threading = nothing, chemicalparser = ChemicalTransitionParser(ChemicalExpressionParser(; charge = 1, loss = 0, gain = 0)), 
         threshold = rcrit(1e-4), kwargs...
     )
@@ -595,16 +597,16 @@ function TandemIsotopologues(
     tbl[id]
 end
 
-TandemIsotopologues(v::Vector; kwargs...) = TandemIsotopologues(Table(; Chemical = v); kwargs...) 
-TandemIsotopologues(::Isobars; kwargs...) = throw(ArgumentError("`Isobars` is not supported by `TandemIsotopologues`."))
-TandemIsotopologues(::Isotopomers; kwargs...) = throw(ArgumentError("`Isotopomers` is not supported by `TandemIsotopologues`."))
+TandemIsotopologues(@nospecialize(v::Vector); kwargs...) = TandemIsotopologues(Table(; Chemical = v); kwargs...) 
+TandemIsotopologues(@nospecialize(x::Isobars); kwargs...) = throw(ArgumentError("`Isobars` is not supported by `TandemIsotopologues`."))
+TandemIsotopologues(@nospecialize(x::Isotopomers); kwargs...) = throw(ArgumentError("`Isotopomers` is not supported by `TandemIsotopologues`."))
 
 """
-    group_isotopologues(mztable::Table; isotope = "[13C]")
+    group_isotopologues(mztable::Table; isotope = "[13C]", sort = true)
 
-Group isotopologues by [`mass_shift_index`](@ref) using `isotope` as reference.
+Group isotopologues by [`mass_shift_index`](@ref) using `isotope` as reference. Sort the resulting table by m/z if `sort` is true.
 """
-function group_isotopologues(mztable::Table; isotope = "[13C]")
+function group_isotopologues(@nospecialize(mztable::Table); isotope = "[13C]", sort = true)
     sp = string.(propertynames(mztable))
     colmz = allcolnum(sp, "MZ")
     colab = allcolnum(sp, "Abundance")
@@ -618,7 +620,8 @@ function group_isotopologues(mztable::Table; isotope = "[13C]")
     chemical_isotopes = [collect(zip([isotopomersisotopes.(x; loss = false) for x in @view transitions[id]]...)) for id in gid]
     chemical_abundance = [[getproperty(mztable, a)[id] for a in colab] for id in gid]
     chemical = [ChemicalSeries([groupedisotopomerize(p..., isotope, collect(i), a) for (p, i, a) in zip(pa, iso, ab)]) for (pa, iso, ab) in zip(chemical_parent_index, chemical_isotopes, chemical_abundance)]
-    Table(Table(; Chemical = chemical), Table(collect(NamedTuple, gt)))
+    tbl = Table(Table(; Chemical = chemical), Table(collect(NamedTuple, gt)))
+    sort ? tbl[sortperm(tbl; by = x -> getproperties(x, colmz))] : tbl
 end
 
 """

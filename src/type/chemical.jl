@@ -197,12 +197,20 @@ struct ChemicalTransition{T<:AbstractChemicalScheme} <: AbstractChemicalWrapper
     transition::Vector{T}
 end
 
-function ChemicalTransition(ct...) 
-    ChemicalTransition(mapreduce(_transition, vcat, ct))
+function ChemicalTransition(ct...)
+    if any(x -> x isa ChemicalTransition, ct)
+        ChemicalTransition(_transitions(ct))
+    else
+        ChemicalTransition(collect(ct))
+    end
 end
 
 _transition(x::ChemicalTransition) = chemicaltransition(x)
 _transition(x) = x
+function _transitions(ct)
+    length(ct) < 2 && return _transition(first(ct))
+    mapreduce(_transition, vcat, ct)
+end
 
 """
     Isobars{T<:AbstractChemical, N} <: AbstractChemicalWrapper
@@ -353,7 +361,8 @@ Transform chemical into valid chemical structure. Multiple chemicals are convert
 ChemicalSeries(cc::AbstractChemicalScheme) = cc
 ChemicalSeries(cc::ChemicalTransition) = cc
 ChemicalSeries(ct...) = ChemicalTransition(ct...) 
-ChemicalSeries(v::AbstractVector) = length(v) < 2 ? ChemicalSeries(first(v)) : ChemicalTransition(v...)
+ChemicalSeries(v::AbstractVector) = 
+        length(v) < 2 ? ChemicalSeries(first(v)) : any(x -> x isa ChemicalTransition, v) ? ChemicalSeries(v...) : ChemicalTransition(v)
 ChemicalSeries(v::Pair) = ChemicalTransition(_ChemicalSeries(v)...)
 _ChemicalSeries(v::Pair) = (_ChemicalSeries(first(v))..., _ChemicalSeries(last(v))...)
 _ChemicalSeries(v::ChemicalTransition) = (chemicaltransition(v)..., )
@@ -949,8 +958,11 @@ Default values are taken from [`defaultchemicalkwargs`](@ref) by default.
 function make_attributedchemical(::Type{T}; kwfn = defaultchemicalkwargs, newattr = true, kwargs...) where {T<:AttributedChemical}
     kw = (; pairs(kwfn(T; kwargs...))..., kwargs...)
     attr = Base.structdiff(kw, NamedTuple{(:name, :elements, :abbreviation)})
-    T(String(kw.name), collect(Pair{String, Int}, kw.elements), String(kw.abbreviation), buildattribute(newattr, pairs(attr)))
+    T(String(kw.name), _collect(kw.elements), String(kw.abbreviation), buildattribute(newattr, pairs(attr)))
 end
+
+_collect(x::Vector{Pair{String, Int}}) = x
+_collect(x) = collect(Pair{String, Int}, x)
 
 Electron(; kwargs...) = make_attributedchemical(Electron; kwargs...)
 Proton(; kwargs...) = make_attributedchemical(Proton; kwargs...)

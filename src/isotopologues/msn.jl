@@ -6,7 +6,7 @@
 
 Generate isotopologues for a series of elements compositions `element_vp_vec`.
 """
-function isotopologues_elements_msn(precise::Val, element_vp_vec, msfix_vec, abundance, abtype, threshold, sort) 
+function isotopologues_elements_msn(@nospecialize(precise::Val), element_vp_vec, msfix_vec, abundance, abtype, @nospecialize(threshold), sort) 
     max_vp_vec = map(x -> maximal_abundance_elements_composition(precise, x), element_vp_vec)
     max_proportion = [prod(first(x)) for x in max_vp_vec]
     total, abundance_cutoff, proportion_cutoff = abundance_threshold_vec(abtype, abundance, threshold, max_proportion, element_vp_vec) 
@@ -37,7 +37,7 @@ end
 
 Generate isotopologues for a single element composition `element_vp`.
 """
-function isotopologues_elements_msx(element_vp, msfix, max_vp, proportion_cutoff, precise, abs_charge)
+function isotopologues_elements_msx(element_vp, msfix, max_vp, proportion_cutoff, @nospecialize(precise), abs_charge)
     isempty(element_vp) && return (; Element = [ElementsVector(String[], Int[])], Mass = [mmi(element_vp) + msfix], Abundance = [float(1)])
     isotopes, els, mass, abv, _ = isotopologues_elements_single(precise, element_vp, msfix, 
         1.0, Max(), rcrit(proportion_cutoff), max_vp..., false, abs_charge)

@@ -27,7 +27,7 @@ such as [`MSScan`](@ref), [`Isolation`](@ref), and similar utilities.
 * `threading`: force to use multiple threads (`true`) or single thread (`false`); `nothing` lets the program determine. 
 Other `kwargs` are used by function [`Isotopologues`](@ref).
 """
-function Ionization(mztable::Table; adduction = AdductIon, threading = nothing, 
+function Ionization(@nospecialize(mztable::Table); adduction = AdductIon, threading = nothing, 
         chemicalparser = ChemicalExpressionParser(), adductparser = AdductParser(), 
         threshold = rcrit(1e-4), kwargs...)
     :Chemical in propertynames(mztable) || throw(ArgumentError("No column `Chemical` in input table."))
@@ -93,14 +93,14 @@ function Ionization(mztable::Table; adduction = AdductIon, threading = nothing,
     tbl[id]
 end
 
-Ionization(v::Vector; kwargs...) = Ionization(Table(; Chemical = v); kwargs...) 
-Ionization(x::AbstractString; chemicalparser = ChemicalExpressionParser(), kwargs...) = 
+Ionization(@nospecialize(v::Vector); kwargs...) = Ionization(Table(; Chemical = v); kwargs...) 
+Ionization(@nospecialize(x::AbstractString); chemicalparser = ChemicalExpressionParser(), kwargs...) = 
     Ionization(parse_chemical(chemicalparser, x); kwargs...) 
-Ionization(x::AbstractChemical; adduction = AdductIon, adduct, adductparser = AdductParser(), kwargs...) = 
+Ionization(@nospecialize(x::AbstractChemical); adduction = AdductIon, adduct, adductparser = AdductParser(), kwargs...) = 
     Isotopologues(ionize(adduction, x; parse_adduct(adductparser, adduct)...); kwargs...) 
-Ionization(x::AbstractAdductIon; kwargs...) = Isotopologues(x; kwargs...) 
-Ionization(::Isobars; kwargs...) = throw(ArgumentError("`Isobars` is not supported by `Ionization`."))
-Ionization(::Isotopomers; kwargs...) = throw(ArgumentError("`Isotopomers` is not supported by `Ionization`."))
+Ionization(@nospecialize(x::AbstractAdductIon); kwargs...) = Isotopologues(x; kwargs...) 
+Ionization(@nospecialize(x::Isobars); kwargs...) = throw(ArgumentError("`Isobars` is not supported by `Ionization`."))
+Ionization(@nospecialize(x::Isotopomers); kwargs...) = throw(ArgumentError("`Isotopomers` is not supported by `Ionization`."))
 
 """
     MSScan(msanalyzer = TOF(), mztable; min_bin_fwhm = 50) -> Union{Spectrum, Nothing}
@@ -116,7 +116,7 @@ Perform MS scan. Theoretical m/z signals are convoluted with `msanalyzer.window`
 * `spectrum::Spectrum`: `spectrum.table` is utilized as `mztable`.
 * `min_bin_fwhm::Int`: minimal number of bins within fwhm. 
 """
-function MSScan(msanalyzer::AbstractMSAnalyzer, mztable::Table; min_bin_fwhm = 50)
+function MSScan(msanalyzer::AbstractMSAnalyzer, @nospecialize(mztable::Table); min_bin_fwhm = 50)
     isempty(mztable) && return nothing
     digits = hasproperty(msanalyzer, :digits) ? msanalyzer.digits : nothing
     stepsize = hasproperty(msanalyzer, :stepsize) ? msanalyzer.stepsize : nothing
@@ -184,7 +184,7 @@ Allow all Ions within m/z range entering the next MS stage.
     * `MZ1`, `MZ2`, ..., `MZn`. The last column will be utilized.
 * `spectrum::Spectrum`: `spectrum.table` is utilized as `mztable`.
 """
-function AllIons(mz_range, mztable::Table)
+function AllIons(mz_range, @nospecialize(mztable::Table))
     colmz = lastcolnum(propertynames(mztable), "MZ")
     if !isnothing(mz_range)
         lower_mz, upper_mz = mz_range 
@@ -212,7 +212,7 @@ Isolating target ion(s) with specific m/z values and resolutions to enter the ne
 * `stage::Int`: MS stage. Default `nothing` for the last MS stage.
 * `threshold` can be a number or [`Criteria`](@ref) (absolute and/or relative to maximum), representing the lower limit of abundance. 
 """
-function Isolation(msanalyzer::AbstractMSAnalyzer, mztable::Table; stage = nothing, threshold = rcrit(1e-4)) 
+function Isolation(msanalyzer::AbstractMSAnalyzer, @nospecialize(mztable::Table); stage = nothing, threshold = rcrit(1e-4)) 
     isempty(mztable) && return mztable
     sp = string.(propertynames(mztable))
     if isnothing(stage)
@@ -227,7 +227,7 @@ end
 Isolation(msanalyzer::AbstractMSAnalyzer, spec::Spectrum; stage = nothing, threshold = rcrit(1e-4)) = 
     Isolation(msanalyzer, spec.table; stage, threshold)
 
-function _Isolation(msanalyzer::AbstractMSAnalyzer, mztable::Table, colmz::Symbol, colab::Symbol, threshold)
+function _Isolation(msanalyzer::AbstractMSAnalyzer, @nospecialize(mztable::Table), colmz::Symbol, colab::Symbol, threshold)
     params = [window_parameter(msanalyzer, mz) for mz in vectorize(msanalyzer.mz)]
     isempty(params) && return mztable
     isempty(mztable) && return mztable
@@ -257,7 +257,7 @@ Analysis columns contain MS analyzers and Fragmentation columns contain productt
 * `threshold` can be a number or [`Criteria`](@ref) (absolute and/or relative to maximum), representing the lower limit of abundance. 
 * `threading`: force to use multiple threads (`true`) or single thread (`false`); `nothing` lets the program determine. 
 """
-function SelectedIonMonitor(transitiontable::Table, mztable::Table; threading = nothing, threshold = rcrit(1e-4)) 
+function SelectedIonMonitor(@nospecialize(transitiontable::Table), @nospecialize(mztable::Table); threading = nothing, threshold = rcrit(1e-4)) 
     isempty(mztable) && return transitiontable
     sp = string.(propertynames(mztable))
     colmz = lastcolnum(sp, "MZ")
@@ -265,12 +265,13 @@ function SelectedIonMonitor(transitiontable::Table, mztable::Table; threading = 
     colab = lastcolnum(sp, "Abundance")
     colab == :Abundance1 || throw(ArgumentError("Require only single Abundance column `Abundance1."))
     transitions = Table(transitiontable; Transition = nothing)
-    tables = _SelectedIonMonitor(columns(transitions), mztable, colmz, colab, threshold, threading)
+    tables = _SelectedIonMonitor(transitions, mztable, colmz, colab, threshold, threading)
     Table(transitiontable; MZTable = tables)
 end
-SelectedIonMonitor(transitiontable::Table, spec::Spectrum; threshold = rcrit(1e-4)) = SelectedIonMonitor(transitiontable, spec.table; threshold)
+SelectedIonMonitor(@nospecialize(transitiontable::Table), spec::Spectrum; threshold = rcrit(1e-4)) = SelectedIonMonitor(transitiontable, spec.table; threshold)
 
-function _SelectedIonMonitor(transitions, mztable::Table, colmz::Symbol, colab::Symbol, threshold, threading)
+function _SelectedIonMonitor(@nospecialize(transitions::Table), @nospecialize(mztable::Table), colmz::Symbol, colab::Symbol, threshold, threading)
+    transitions = columns(transitions)
     length(transitions) % 2 < 1 && throw(ArgumentError("Transitions must have 'analysis-fragmentation-analysis...` pattern."))
     isolation = true 
     mztable = repeat([mztable], length(first(transitions)))
@@ -307,7 +308,7 @@ Fragmentation of `precursor_table.Chemical` or `spectrum.table.Chemical` into `p
 * `threshold` can be a number or [`Criteria`](@ref), representing the lower limit of abundance (absolute and/or relative to maximal value of each spectrum). 
 * `threading`: force to use multiple threads (`true`) or single thread (`false`); `nothing` lets the program determine. 
 """
-function Fragmentation(producttable::Table, mztable::Table; chemicalparser = ChemicalExpressionParser(), 
+function Fragmentation(@nospecialize(producttable::Table), @nospecialize(mztable::Table); chemicalparser = ChemicalExpressionParser(), 
         threading = nothing, threshold = rcrit(1e-4))
     # group -> precursor_table, elements_precursor
     :ID in propertynames(mztable) || throw(ArgumentError("No column `ID` in precursor_table."))
@@ -397,7 +398,7 @@ function Fragmentation(producttable::Table, mztable::Table; chemicalparser = Che
         Table(; (p => ChainedVector(getproperty.(t, p)) for p in propertynames(first(t)))...)
     end
 end
-Fragmentation(producttable::Table, spec::Spectrum; kwargs...) = Fragmentation(producttable, spec.table; kwargs...)
+Fragmentation(@nospecialize(producttable::Table), spec::Spectrum; kwargs...) = Fragmentation(producttable, spec.table; kwargs...)
 
 """
     peak_table(spectrum::Spectrum; alg = LocalMaxima(), abundance = 1, abtype = :max, threshold = rcrit(1e-4)) -> Table
@@ -417,7 +418,7 @@ Extract peaks from a [`Spectrum`](@ref) or [`SelectedIonMonitor`](@ref).
 """
 peak_table(spectrum::Spectrum; alg = LocalMaxima(), abundance = 1, abtype = Max(), threshold = rcrit(1e-4)) = 
     peak_table(spectrum.table, spectrum.spectrum, spectrum.initial_mass, spectrum.binsize, spectrum.stepsize; alg, abundance, abtype, threshold)
-function peak_table(mztable::Table, spectrum, initial_mass, binsize, nbin_multiplier; 
+function peak_table(@nospecialize(mztable::Table), spectrum, initial_mass, binsize, nbin_multiplier; 
         alg = LocalMaxima(), abundance = 1, abtype = Max(), threshold = rcrit(1e-4))
     maxbin = [find_nearest_peak(alg, spectrum, r.Bin_id, r.Convolution) for r in mztable] 
     if nbin_multiplier > 1
@@ -444,7 +445,7 @@ function peak_table(mztable::Table, spectrum, initial_mass, binsize, nbin_multip
     table[findall(>=(abundance_cutoff), table.Abundance)]
 end
 
-function peak_table(transitiontable::Table; groupedisotopomers = true, isotope = "[13C]")
+function peak_table(@nospecialize(transitiontable::Table); groupedisotopomers = true, isotope = "[13C]")
     :MZTable in propertynames(transitiontable) || throw(ArgumentError("No column `MZTable` in transitiontable"))
     id = findall(!isempty, transitiontable.MZTable)
     mztables = @view transitiontable.MZTable[id]

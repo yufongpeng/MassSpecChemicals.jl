@@ -18,23 +18,24 @@ function detectedchemicaldata(precursor, product)
 end
 
 """
-    serieschemicaldata(input_chemical; precursor) -> Vector{Tuple{AbstractChemicalScheme, AbstractChemical, Vector{Pair{String, Int}}}}
+    serieschemicaldata(input_chemical) -> Vector{Tuple{AbstractChemicalScheme, AbstractChemical, Vector{Pair{String, Int}}}}
 
 Get series of complete schemes or chemicals, detected chemicals, and elements.
 """
-function serieschemicaldata(input_chemical)
-    sch = AbstractChemicalScheme[]
-    det = AbstractChemical[]
+function serieschemicaldata(@nospecialize(input_chemical))
+    ct = chemicaltransition(input_chemical)
+    sch = Vector{AbstractChemicalScheme}(undef, length(ct))
+    det = Vector{AbstractChemical}(undef, length(ct))
     precursor = nothing
-    for c in chemicaltransition(input_chemical) 
+    @inbounds for (i, c) in enumerate(ct)
         sc = completescheme(precursor, c)
-        push!(sch, completeschemechemical(sc))
-        push!(det, detectedchemical(precursor, sc))
-        precursor = last(det)
+        sch[i] = completeschemechemical(sc)
+        det[i] = detectedchemical(precursor, sc)
+        precursor = det[i]
     end
-    v = map(eachindex(sch)) do i 
-        elements_precursor = chemicalelements(det[i])
-        sch[i], det[i], unique_elements(Vector{Pair}, elements_precursor)
+    v = Vector{Tuple{AbstractChemicalScheme, AbstractChemical, Vector{Pair{String, Int}}}}(undef, length(sch))
+    @inbounds for i in eachindex(sch)
+        v[i] = (sch[i], det[i], unique_elements(Vector{Pair{String, Int}}, chemicalelements(det[i])))
     end
     for (s, d, e) in v 
         all(x -> last(x) >= 0, e) || throw(ArgumentError("Product can only contain elements restricted by precursor."))
@@ -43,18 +44,37 @@ function serieschemicaldata(input_chemical)
 end
 
 """
-    seriesisotopomerize(transitions::Vector{<:AbstractChemicalScheme}, els::Vector{<:Vector{ElementsVector}})
+    seriesisotopomerize(transitions_info, els::Vector{<:Vector{ElementsVector}})
 
-Apply isotopomerization serially to `transitions` using detected isotopic replacements in `els`.
+Apply isotopomerization serially to the first element (chemical) of each transition info in `transitions_info` using detected isotopic replacements in `els`.
 """
-function seriesisotopomerize(transitions::Vector{<:AbstractChemicalScheme}, els::Vector{<:Vector{ElementsVector}})
-    @inbounds map(els) do el
-        ChemicalTransition(map(enumerate(transitions)) do (i, trans)
-            (islossscheme(trans) || isgainscheme(trans)) && i == firstindex(transitions) && throw(ArgumentError("$(typeof(trans)) cannot be input chemical."))
-            islossscheme(trans) ? isotopomerize(trans, loss_elements(el[i], el[i - 1])) : isotopomerize(trans, el[i])
-        end
-        )
+function seriesisotopomerize(@nospecialize(transitions_info), els::Vector{<:Vector{ElementsVector}})
+    el = first(els)
+    transiso = @inbounds ChemicalTransition(map(enumerate(transitions_info)) do (i, trans_info)
+        trans = first(trans_info)
+        (islossscheme(trans) || isgainscheme(trans)) && i == firstindex(transitions_info) && throw(ArgumentError("$(typeof(trans)) cannot be input chemical."))
+        islossscheme(trans) ? isotopomerize(trans, loss_elements(el[i], el[i - 1])) : isotopomerize(trans, el[i])
+    end)
+    length(els) < 2 && return [transiso]
+    transisos = Vector{typeof(transiso)}(undef, length(els))
+    transisos[begin] = transiso
+    for j in Iterators.drop(eachindex(els), 1)
+        transisos[j] = ChemicalTransition(similar(chemicaltransition(transiso)))
     end
+    @inbounds for (i, trans_info) in enumerate(transitions_info)
+        trans = first(trans_info)
+        if islossscheme(trans)
+            for j in Iterators.drop(eachindex(els), 1)
+                el = els[j]
+                chemicaltransition(transisos[j])[i] = isotopomerize(trans, loss_elements(el[i], el[i - 1]))
+            end
+        else
+            for j in Iterators.drop(eachindex(els), 1)
+                chemicaltransition(transisos[j])[i] = isotopomerize(trans, els[j][i])
+            end
+        end
+    end
+    transisos
 end
 
 """

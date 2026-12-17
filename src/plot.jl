@@ -18,7 +18,7 @@ Other keyword arguments control the plot settings.
 """
 plot_spectrum(mz_range, spectrum::Spectrum; deconvolution = false, abundance = 1, abtype = :max, threshold = rcrit(1e-4), kwargs...) = 
     _plot_spectrum(plot, mz_range, spectrum; abundance, abtype, deconvolution, threshold, kwargs...)
-plot_spectrum(mz_range, mztable::Table; abundance = 1, abtype = :max, threshold = rcrit(1e-4), kwargs...) = 
+plot_spectrum(mz_range, @nospecialize(mztable::Table); abundance = 1, abtype = :max, threshold = rcrit(1e-4), kwargs...) = 
     _plot_spectrum(plot, mz_range, mztable; abundance, abtype, threshold, kwargs...)
 plot_spectrum(x; kwargs...) = plot_spectrum(nothing, x; kwargs...)
 
@@ -42,11 +42,11 @@ Other keyword arguments control the plot settings.
 """
 plot_spectrum!(mz_range, spectrum::Spectrum; deconvolution = false, abundance = 1, abtype = Max(), threshold = rcrit(1e-4), kwargs...) = 
     _plot_spectrum(plot!, mz_range, spectrum; deconvolution, abundance, abtype, threshold, kwargs...)
-plot_spectrum!(mz_range, mztable::Table; abundance = 1, abtype = Max(), threshold = rcrit(1e-4), kwargs...) = 
+plot_spectrum!(mz_range, @nospecialize(mztable::Table); abundance = 1, abtype = Max(), threshold = rcrit(1e-4), kwargs...) = 
     _plot_spectrum(plot!, mz_range, mztable; abundance, abtype, threshold, kwargs...)
 plot_spectrum!(x; kwargs...) = plot_spectrum!(nothing, x; kwargs...)
 
-_plot_spectrum(plot_fn, mz_range, mztable::Table; abundance = 1, abtype = Max(), threshold = rcrit(1e-4), kwargs...) = 
+_plot_spectrum(plot_fn, mz_range, @nospecialize(mztable::Table); abundance = 1, abtype = Max(), threshold = rcrit(1e-4), kwargs...) = 
     apply_plot_spectrum(plot_fn, plot_spectrum_params(mz_range, mztable; abundance, abtype, threshold)...; kwargs...)
 _plot_spectrum(plot_fn, mz_range, spectrum::Spectrum; deconvolution = false, abundance = 1, abtype = Max(), threshold = rcrit(1e-4), kwargs...) = 
     apply_plot_spectrum(plot_fn, plot_spectrum_params(mz_range, spectrum; deconvolution, abundance, abtype, threshold)...; kwargs...)
@@ -104,7 +104,7 @@ function plot_spectrum_params(mz_range, spectrum::Spectrum; deconvolution = fals
     @. spectrum.initial_mass + (mzid * spectrum.binsize), ab
 end
 
-function plot_spectrum_params(mz_range, mztable::Table; abundance = 1, abtype = Max(), threshold = rcrit(1e-4))
+function plot_spectrum_params(mz_range, @nospecialize(mztable::Table); abundance = 1, abtype = Max(), threshold = rcrit(1e-4))
     sp = string.(propertynames(mztable))
     colmz = lastcolnum(sp, "MZ")
     mz = getproperty(mztable, colmz)

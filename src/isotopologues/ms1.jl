@@ -12,14 +12,14 @@
 
 Generate isotopologues for the given chemical.
 """
-isotopologues_elements_ms1(precise::Val, input_chemical, x::AbstractString, 
-    abundance, abtype, threshold, iter, sort; net_charge = charge(input_chemical)) = 
+isotopologues_elements_ms1(@nospecialize(precise::Val), @nospecialize(input_chemical), @nospecialize(x::AbstractString), 
+    @nospecialize(abundance), @nospecialize(abtype), @nospecialize(threshold), iter, sort; net_charge = charge(input_chemical)) = 
     isotopologues_elements(precise, input_chemical, chemicalelements(x), abundance, abtype, threshold, iter, sort; net_charge)
-isotopologues_elements_ms1(precise::Val, input_chemical, input_element::Vector, 
-    abundance, abtype, threshold, iter, sort; net_charge = charge(input_chemical)) = 
+isotopologues_elements_ms1(@nospecialize(precise::Val), @nospecialize(input_chemical), @nospecialize(input_element::Vector), 
+    @nospecialize(abundance), @nospecialize(abtype), @nospecialize(threshold), iter, sort; net_charge = charge(input_chemical)) = 
     isotopologues_elements_ms1(precise, input_chemical, get_element_dictionary_fixmass(input_element)..., abundance, abtype, threshold, iter, sort; net_charge)
-function isotopologues_elements_ms1(precise::Val, input_chemical, element_dictionary::Dict, msfix, 
-        abundance, abtype, threshold, iter, sort; net_charge = charge(input_chemical))
+function isotopologues_elements_ms1(@nospecialize(precise::Val), @nospecialize(input_chemical), element_dictionary::Dict, msfix, 
+        @nospecialize(abundance), @nospecialize(abtype), @nospecialize(threshold), iter, sort; net_charge = charge(input_chemical))
     abs_charge = max(1, abs(net_charge))
     msfix -= net_charge * ME
     msfix /= abs_charge
@@ -67,8 +67,8 @@ end
 
 Generate isotopologues for a single element composition `element_vp`.
 """
-function isotopologues_elements_single(precise::Val, element_vp::Vector, msfix, 
-        abundance, abtype, threshold, max_proportion, max_vp::Vector, iter, abs_charge)
+function isotopologues_elements_single(@nospecialize(precise::Val), element_vp::Vector, msfix, 
+        abundance, abtype, @nospecialize(threshold), max_proportion, max_vp::Vector, iter, abs_charge)
     total, abundance_cutoff, proportion_cutoff = abundance_threshold_vec(abtype, abundance, threshold, max_proportion, element_vp)
     max_proportion[begin] *= total
     if iter 
@@ -97,7 +97,7 @@ end
 
 Generate subisotopologues for the given element composition `element_vp`.
 """
-function subisotopologues(element_vp, max_proportion, max_vp, proportioon_cutoff, precise, abs_charge)
+function subisotopologues(element_vp, max_proportion, max_vp, proportioon_cutoff, @nospecialize(precise), abs_charge)
     isempty(element_vp) && return (; Isotope = String[], Number = Int[empty(max_vp)], Mass = [mmi(element_vp)], Abundance = [float(1)])
     isotopes = elements_isotopes()[first(element_vp)]
     if length(isotopes) < 2 
@@ -126,7 +126,7 @@ end
 
 Generate subisotopologues for the given element composition `element_vp` and data for further iteration.
 """
-function subisotopologues_iter(element_vp, max_proportion, max_vp, proportioon_cutoff, precise, abs_charge)
+function subisotopologues_iter(element_vp, max_proportion, max_vp, proportioon_cutoff, @nospecialize(precise), abs_charge)
     isempty(element_vp) && return (; Isotope = String[], Number = Int[empty(max_vp)], Mass = [mmi(element_vp)], Abundance = [float(1)], Preab = [float(1)])
     isotopes = elements_isotopes()[first(element_vp)]
     if length(isotopes) < 2 
